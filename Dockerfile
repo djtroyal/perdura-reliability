@@ -32,13 +32,12 @@ RUN npm run build
 # The same locked image is built natively for Linux x86-64 and ARM64.
 FROM python:3.13.14-slim-bookworm@sha256:67a1e1f215ccda113cfc024e8639049257e88f273898f595b61476d128d387e8 AS runtime
 
-# Debian security repositories supersede old package revisions. Install the
-# supported security update and verify its floor instead of requiring a
-# revision that can disappear. CI retains the resulting installed inventory.
+# Update all installed Bookworm packages so newly patched base dependencies
+# are covered without maintaining a package allowlist. Conservative upgrade
+# does not install or remove packages. Verify known security floors below;
+# CI retains the resulting installed inventory and scans both architectures.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends --only-upgrade \
-        apt libapt-pkg6.0 libpam0g libpam-runtime libpam-modules libpam-modules-bin \
-        libpcre2-8-0 libssl3 libzstd1 openssl perl-base \
+    && apt-get upgrade --yes --no-install-recommends \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apt)" ge '2.6.2' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libapt-pkg6.0)" ge '2.6.2' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libpam0g)" ge '1.5.2-6+deb12u3' \
@@ -50,6 +49,7 @@ RUN apt-get update \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.4+dfsg2-5+deb12u1' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' openssl)" ge '3.0.22-1~deb12u2' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' perl-base)" ge '5.36.0-7+deb12u4' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' zlib1g)" ge '1:1.2.13.dfsg-1+deb12u1' \
     && rm -rf /var/lib/apt/lists/*
 
 # Keep the resolver version identical to pyproject.toml and CI. Dependencies
