@@ -210,7 +210,7 @@ try {
   const exportSource = await readFile(new URL('../src/components/shared/exportDiagram.ts', import.meta.url), 'utf8')
   assert.match(exportSource, /react-flow__background[\s\S]*?react-flow__minimap[\s\S]*?react-flow__controls[\s\S]*?react-flow__panel/,
     'diagram exports must omit grids, overview maps, navigation controls, and editor panels')
-  assert.match(exportSource, /fitReactFlowForExport[\s\S]*?fitView\([\s\S]*?padding: 0\.06[\s\S]*?setViewport\(viewport/,
+  assert.match(exportSource, /fitReactFlowForExport[\s\S]*?fitView\([\s\S]*?padding: diagramFitPadding\(0\.06\)[\s\S]*?setViewport\(viewport/,
     'diagram exports must fit and center the full model, then restore the editor viewport')
   assert.match(source, /data-export-ignore[\s\S]*?prepareExport=\{\(\) => fitReactFlowForExport\(flowInstanceRef\.current\)\}/,
     'RBD exports must remove editor overlays and use the fitted presentation viewport')

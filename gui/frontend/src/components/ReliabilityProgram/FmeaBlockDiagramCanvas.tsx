@@ -1,3 +1,4 @@
+import { diagramFitPadding } from '../shared/diagramViewport'
 import {
   Background,
   BackgroundVariant,
@@ -10,7 +11,6 @@ import {
   NodeResizer,
   Position,
   ReactFlow,
-  applyNodeChanges,
   type Connection,
   type Edge,
   type EdgeProps,
@@ -571,7 +571,7 @@ export default function FmeaBlockDiagramCanvas({
           nodes: [{ id: recordId }],
           duration: 300,
           maxZoom: 1.25,
-          padding: 0.8,
+          padding: diagramFitPadding(0.8),
         })
       })
       return
@@ -1155,7 +1155,7 @@ export default function FmeaBlockDiagramCanvas({
     if (!group) return
     pendingInterfaceFit.current = ''
     window.requestAnimationFrame(() => {
-      void flowRef.current?.fitView({ nodes: [{ id: group.source.id }, { id: group.target.id }], padding: 0.3, maxZoom: 1.25, duration: 300 })
+      void flowRef.current?.fitView({ nodes: [{ id: group.source.id }, { id: group.target.id }], padding: diagramFitPadding(0.3), maxZoom: 1.25, duration: 300 })
     })
   }, [projectedInterfaceGroups, findingNavigation?.requestId])
 
@@ -1384,7 +1384,7 @@ export default function FmeaBlockDiagramCanvas({
       })), diagram.boundary, options)
       update({ block_diagram: { ...diagram, density: selectedDensity, layoutOptions: options,
         boundary: placed.boundary, nodes: diagram.nodes.map(node => ({ ...node, ...placed.positions[node.id] })) } })
-      window.requestAnimationFrame(() => { void flowRef.current?.fitView({ padding: 0.14, duration: 350 }) })
+      window.requestAnimationFrame(() => { void flowRef.current?.fitView({ padding: diagramFitPadding(0.14), duration: 350 }) })
       return
     }
     const sizeScale = layoutPreset.sizeScale
@@ -1829,7 +1829,7 @@ export default function FmeaBlockDiagramCanvas({
       nodes: next,
     } })
     window.requestAnimationFrame(() => {
-      void flowRef.current?.fitView({ padding: 0.14, duration: 350 })
+      void flowRef.current?.fitView({ padding: diagramFitPadding(0.14), duration: 350 })
     })
   }
 
@@ -1997,7 +1997,7 @@ export default function FmeaBlockDiagramCanvas({
             {inspectorOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
           </button>
           <button type="button" onClick={() =>
-            void flowRef.current?.fitView({ padding: 0.14, duration: 300 })}
+            void flowRef.current?.fitView({ padding: diagramFitPadding(0.14), duration: 300 })}
             title="Fit the complete diagram in view"
             className="flex h-8 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-[10px] text-slate-600 hover:bg-slate-50">
             <Scan size={12} /> Fit
@@ -2011,12 +2011,13 @@ export default function FmeaBlockDiagramCanvas({
           <DiagramFullscreenButton controls={fullscreen} />
         </div>
       </div>
-      <ReactFlow nodes={flowNodes} edges={flowEdges}
+      <ReactFlow elevateEdgesOnSelect={false}
+        nodes={flowNodes} edges={flowEdges}
         nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         minZoom={0.1}
         onInit={instance => { flowRef.current = instance }}
         onNodesChange={changes => {
-          const next = applyNodeChanges(changes, liveFlowNodes.current)
+          const next = changes.applyTo(liveFlowNodes.current)
           liveFlowNodes.current = next
           setFlowNodes(next)
         }}

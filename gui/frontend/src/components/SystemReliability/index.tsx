@@ -1,3 +1,4 @@
+import { diagramFitPadding } from '../shared/diagramViewport'
 import { useSystemLifecycleNavigation } from '../shared/useSystemLifecycleNavigation'
 import DropdownDetails from '../shared/DropdownDetails'
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
@@ -14,12 +15,12 @@ import {
   MarkerType,
   BackgroundVariant,
   NodeResizer,
+  NodeChangeset,
+  EdgeChangeset,
   type Node,
   type Edge,
   type Connection,
   type NodeProps,
-  type NodeChange,
-  type EdgeChange,
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -817,22 +818,23 @@ export default function SystemReliability({ onNavigate }: { onNavigate?: (target
     })
   }, [nodes, setEdges, invalidateResult])
 
-  const onNodesChangeWrapped = useCallback((changes: NodeChange[]) => {
+  const onNodesChangeWrapped = useCallback((changes: NodeChangeset) => {
     const annotationIds = new Set(annotations.map(node => node.id))
-    const annotationChanges = changes.filter(change => 'id' in change && annotationIds.has(change.id))
-    const modelChanges = changes.filter(change =>
+    const updates = changes.toArray()
+    const annotationChanges = updates.filter(change => 'id' in change && annotationIds.has(change.id))
+    const modelChanges = updates.filter(change =>
       (!('id' in change) || !annotationIds.has(change.id))
       && !(change.type === 'remove' && isCanonicalSystemNode(
         nodes.find(node => node.id === change.id),
       )))
-    if (modelChanges.length) onNodesChange(sanitizeNodeChanges(modelChanges))
-    if (annotationChanges.length) onAnnotationsChange(sanitizeNodeChanges(annotationChanges))
+    if (modelChanges.length) onNodesChange(new NodeChangeset(sanitizeNodeChanges(modelChanges)))
+    if (annotationChanges.length) onAnnotationsChange(new NodeChangeset(sanitizeNodeChanges(annotationChanges)))
   }, [annotations, nodes, onNodesChange, onAnnotationsChange])
 
-  const onEdgesChangeWrapped = useCallback((changes: EdgeChange[]) => {
-    const allowed = changes.filter(change => !(change.type === 'remove'
+  const onEdgesChangeWrapped = useCallback((changes: EdgeChangeset) => {
+    const allowed = changes.toArray().filter(change => !(change.type === 'remove'
       && isCanonicalSystemEdge(edges.find(edge => edge.id === change.id))))
-    if (allowed.length) onEdgesChange(allowed)
+    if (allowed.length) onEdgesChange(new EdgeChangeset(allowed))
   }, [edges, onEdgesChange])
 
   const onSelectionChange = useCallback(({
@@ -1006,7 +1008,7 @@ export default function SystemReliability({ onNavigate }: { onNavigate?: (target
       annotations: nextAnnotations, density: nextDensity, layoutOptions: options }
     latest.current = committed
     writeFolioState('system', folios.activeId, committed, `layout-${Date.now()}`)
-    window.setTimeout(() => flowInstanceRef.current?.fitView({ padding: 0.18, duration: 350 }), 30)
+    window.setTimeout(() => flowInstanceRef.current?.fitView({ padding: diagramFitPadding(0.18), duration: 350 }), 30)
   }
   const scheduleLayout = useMeasuredDiagramLayout(applyLayout, options => {
     if (persistTimer.current) clearTimeout(persistTimer.current)
@@ -2180,13 +2182,14 @@ export default function SystemReliability({ onNavigate }: { onNavigate?: (target
                 onComplete={completePencilAnnotation}
                 onCancel={() => setPencilMode(null)} />
             )}
-            <ReactFlow key={`rbd-flow-${folios.activeId}`}
+            <ReactFlow elevateEdgesOnSelect={false}
+              key={`rbd-flow-${folios.activeId}`}
               nodes={displayNodes} edges={displayEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
               onInit={instance => {
                 flowInstanceRef.current = instance
                 if (persisted.autoFitOnOpen) {
                   window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-                    void instance.fitView({ padding: 0.18, maxZoom: 1.15, duration: 450 })
+                    void instance.fitView({ padding: diagramFitPadding(0.18), maxZoom: 1.15, duration: 450 })
                   }))
                 }
               }}
@@ -2214,7 +2217,7 @@ export default function SystemReliability({ onNavigate }: { onNavigate?: (target
                   <button key={`${issue.code}-${index}`} className={`block w-full rounded border px-2 py-1.5 text-left text-[11px] ${issue.severity === 'error' ? 'border-rose-100 bg-rose-50 text-rose-700' : 'border-amber-100 bg-amber-50 text-amber-700'}`}
                     onClick={() => {
                       if (!issue.node_id) return
-                      setActivePathIndex(null); setHighlightedNodeIds([issue.node_id]); flowInstanceRef.current?.fitView({ nodes: [{ id: issue.node_id }], padding: 0.8, duration: 300 })
+                      setActivePathIndex(null); setHighlightedNodeIds([issue.node_id]); flowInstanceRef.current?.fitView({ nodes: [{ id: issue.node_id }], padding: diagramFitPadding(0.8), duration: 300 })
                     }}><span className="font-semibold">{issue.code.replace(/_/g, ' ')}</span> — {issue.message}</button>
                 )) : <p className="text-[11px] text-emerald-700">No model issues detected.</p>}</div>
               </div>

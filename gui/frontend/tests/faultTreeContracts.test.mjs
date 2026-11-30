@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer as createHttpServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
+import { EdgeChangeset } from '@xyflow/react'
 import { createSsrTestServer } from './viteTestLifecycle.mjs'
 
 const hmrServer = createHttpServer()
@@ -24,6 +25,35 @@ try {
   assert.deepEqual(repairedTransferEdges, [
     { id: 'real-edge', source: 'parent', target: 'xfer' },
   ], 'expanded Transfer presentation endpoints must never enter the stored analysis graph')
+  for (const type of ['replace', 'update']) {
+    const changes = new EdgeChangeset([{
+      id: 'real-edge', type,
+      item: { id: 'real-edge', source: 'parent', target: 'transfer-view:xfer:root', selected: true },
+    }])
+    const updated = transferViews.canonicalFaultTreeEdgeChanges(changes, repairedTransferEdges)
+      .applyTo(repairedTransferEdges)
+    assert.deepEqual(updated, [{ id: 'real-edge', source: 'parent', target: 'xfer', selected: true }],
+      `${type} must retain selection while preserving canonical Transfer endpoints`)
+    assert.equal(changes.toArray()[0].item.target, 'transfer-view:xfer:root',
+      'filtering display changes must not mutate React Flow’s incoming changeset')
+  }
+  const filtered = transferViews.canonicalFaultTreeEdgeChanges(new EdgeChangeset([
+    { id: 'annotation-edge:a', type: 'select', selected: true },
+    { id: 'transfer-view:xfer:edge:internal', type: 'remove' },
+    { id: 'new-display-edge', type: 'add', item: { id: 'new-display-edge', source: 'parent', target: 'xfer' } },
+    { id: 'missing', type: 'remove' },
+    { id: 'real-edge', type: 'remove' },
+  ]), repairedTransferEdges)
+  assert.deepEqual(filtered.toArray(), [{ id: 'real-edge', type: 'remove' }],
+    'only canonical removals may change the analysis graph; virtual and add events are display-only')
+  assert.deepEqual(filtered.applyTo(repairedTransferEdges), [])
+  const partialUpdates = transferViews.canonicalFaultTreeEdgeChanges(new EdgeChangeset([
+    { id: 'real-edge', type: 'update', item: { label: 'Updated label' } },
+    { id: 'real-edge', type: 'update', item: { selected: true } },
+  ]), repairedTransferEdges).applyTo(repairedTransferEdges)
+  assert.equal(partialUpdates[0].label, 'Updated label',
+    'later partial updates must not restore stale fields from the canonical edge snapshot')
+  assert.equal(partialUpdates[0].selected, true)
   project.getProjectState().modules.faultTree = {
     _folioWrap: true,
     activeId: 'f0',
@@ -239,8 +269,8 @@ try {
     'the tree library must not be buried below the Node Library')
   assert.match(canvasSource, /Show expanded FTA[\s\S]*?expandReference/,
     'Transfer Properties must toggle a non-destructive expanded referenced-tree view')
-  assert.match(canvasSource, /onDiagramEdgesChange[\s\S]*?change\.type !== 'replace'[\s\S]*?source: modelEdge\.source, target: modelEdge\.target/,
-    'expanded Transfer edge changes must retain canonical model endpoints')
+  assert.match(canvasSource, /onDiagramEdgesChange[\s\S]*?canonicalFaultTreeEdgeChanges\(changes, modelEdges\)/,
+    'expanded Transfer edge changes must use the tested canonical-edge filter')
   assert.match(canvasSource, /usedIds[\s\S]*?fta-edge-recovered-[\s\S]*?sourceHandle: null,[\s\S]*?targetHandle: null/,
     'persisted FTA connectors must repair duplicate IDs and obsolete named handles')
   assert.match(canvasSource, /nextFaultTreeEdgeId\(existing\)[\s\S]*?sourceHandle: null,[\s\S]*?targetHandle: null/,

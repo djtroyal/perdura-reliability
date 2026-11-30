@@ -1,3 +1,4 @@
+import { diagramFitPadding } from '../shared/diagramViewport'
 import { useSystemLifecycleNavigation } from '../shared/useSystemLifecycleNavigation'
 import DropdownDetails from '../shared/DropdownDetails'
 import { distributionLabel } from '../shared/distributionLabels'
@@ -16,12 +17,12 @@ import {
   Position,
   MarkerType,
   BackgroundVariant,
+  NodeChangeset,
+  EdgeChangeset,
   type Node,
   type Edge,
   type Connection,
   type NodeProps,
-  type NodeChange,
-  type EdgeChange,
   type ReactFlowInstance,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -62,7 +63,7 @@ import { fitReactFlowForExport } from '../shared/exportDiagram'
 import ExportResultsButton from '../shared/ExportResultsButton'
 import NumberField from '../shared/NumberField'
 import Latex from '../shared/Latex'
-import { restoreExpandedTransferEndpoints } from './transferViews'
+import { canonicalFaultTreeEdgeChanges, restoreExpandedTransferEndpoints } from './transferViews'
 import { useShortcuts } from '../shared/KeyboardShortcuts'
 import SystemConversionDialog, { ConversionProvenance } from '../shared/SystemConversionDialog'
 import { layoutConvertedGraph } from '../shared/systemConversionLayout'
@@ -904,7 +905,7 @@ export const ftaNodeTypes = {
   annotation: DiagramAnnotationNode,
 }
 const FTA_SNAP_GRID: [number, number] = [20, 20]
-const FTA_FIT_VIEW_OPTIONS = { padding: 0.25, minZoom: 0.55, maxZoom: 1.2 }
+const FTA_FIT_VIEW_OPTIONS = { padding: diagramFitPadding(0.25), minZoom: 0.55, maxZoom: 1.2 }
 export const ftaEdgeTypes = { adaptiveOrthogonal: AdaptiveOrthogonalEdge }
 
 const importanceCols = [
@@ -1162,27 +1163,9 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
   // React Flow renders redirected endpoints while a Transfer gate is expanded.
   // Only selection/removal changes apply directly to the stored model; replace
   // changes retain the canonical Transfer-gate endpoints.
-  const onDiagramEdgesChange = useCallback((changes: EdgeChange<Edge>[]) => {
-    const byId = new Map(modelEdges.map(edge => [edge.id, edge]))
-    const safeChanges: EdgeChange<Edge>[] = []
-    for (const change of changes) {
-      // Connections are added through onConnect; display-only add changes must
-      // never be allowed to manufacture semantic model edges.
-      if (change.type === 'add') continue
-      if (String(change.id).startsWith('transfer-view:')
-          || String(change.id).startsWith('annotation-edge:')) continue
-      if (change.type !== 'replace') {
-        if (byId.has(change.id)) safeChanges.push(change)
-        continue
-      }
-      const modelEdge = byId.get(change.id)
-      if (!modelEdge) continue
-      safeChanges.push({
-        ...change,
-        item: { ...change.item, source: modelEdge.source, target: modelEdge.target },
-      })
-    }
-    if (safeChanges.length) onEdgesChange(safeChanges)
+  const onDiagramEdgesChange = useCallback((changes: EdgeChangeset<Edge>) => {
+    const safeChanges = canonicalFaultTreeEdgeChanges(changes, modelEdges)
+    if (!safeChanges.isEmpty()) onEdgesChange(safeChanges)
   }, [modelEdges, onEdgesChange])
 
 
@@ -1682,18 +1665,18 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
   )
 
   const onNodesChangeWrapped = useCallback(
-    (changes: NodeChange[]) => {
+    (changes: NodeChangeset) => {
       const modelIds = new Set(nodes.map(node => node.id))
       const annotationIds = new Set(annotations.map(node => node.id))
-      const changeId = (change: NodeChange) => 'id' in change ? change.id : change.item.id
-      const modelChanges = changes.filter(change => modelIds.has(changeId(change)))
-      const annotationChanges = changes.filter(change => annotationIds.has(changeId(change)))
+      const updates = changes.toArray()
+      const modelChanges = updates.filter(change => modelIds.has(change.id))
+      const annotationChanges = updates.filter(change => annotationIds.has(change.id))
       // Adding/removing nodes invalidates the last result's annotations.
       if (modelChanges.some(c => c.type === 'add' || c.type === 'remove')) {
         clearAnnotations()
       }
-      if (modelChanges.length) onNodesChange(sanitizeNodeChanges(modelChanges))
-      if (annotationChanges.length) onAnnotationsChange(sanitizeNodeChanges(annotationChanges))
+      if (modelChanges.length) onNodesChange(new NodeChangeset(sanitizeNodeChanges(modelChanges)))
+      if (annotationChanges.length) onAnnotationsChange(new NodeChangeset(sanitizeNodeChanges(annotationChanges)))
     },
     [nodes, annotations, onNodesChange, onAnnotationsChange, clearAnnotations],
   )
@@ -2130,7 +2113,7 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
     latest.current = committed
     writeFolioState(faultTreeKey, ownerFolio.current, committed, `layout-${Date.now()}`)
     requestAnimationFrame(() => {
-      void flowInstanceRef.current?.fitView({ padding: 0.2, maxZoom: 1.1, duration: 400 })
+      void flowInstanceRef.current?.fitView({ padding: diagramFitPadding(0.2), maxZoom: 1.1, duration: 400 })
     })
   }
   const scheduleLayout = useMeasuredDiagramLayout(applyLayout, options => {
@@ -2444,7 +2427,7 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
     requestAnimationFrame(() => {
       void flowInstanceRef.current?.fitView({
         nodes: matches.map(node => ({ id: node.id })),
-        padding: 0.7,
+        padding: diagramFitPadding(0.7),
         minZoom: 0.65,
         maxZoom: 1.35,
         duration: 350,
@@ -3713,7 +3696,7 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
               onComplete={completePencilAnnotation}
               onCancel={() => setPencilMode(null)} />
           )}
-          <ReactFlow<Node, Edge>
+          <ReactFlow<Node, Edge> elevateEdgesOnSelect={false}
             key={`fta-flow-${folios.activeId}`}
             nodes={displayNodes}
             edges={displayEdges}
@@ -3728,7 +3711,7 @@ export function FaultTreeEditor({ onNavigate, onLibrary }: {
               flowInstanceRef.current = instance
               if (persisted.autoFitOnOpen) {
                 window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-                  void instance.fitView({ padding: 0.2, minZoom: 0.35, maxZoom: 1.15, duration: 450 })
+                  void instance.fitView({ padding: diagramFitPadding(0.2), minZoom: 0.35, maxZoom: 1.15, duration: 450 })
                 }))
               }
             }}

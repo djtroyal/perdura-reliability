@@ -1,6 +1,7 @@
 // html-to-image and jspdf are dynamically imported inside exportDiagram so they
 // load only when the user exports, not on first module visit.
 import type { ReactFlowInstance } from '@xyflow/react'
+import { diagramFitPadding } from './diagramViewport'
 import { downloadArtifact, downloadDataUrlArtifact, type ArtifactExportContext } from '../../store/artifactExport'
 
 export type DiagramFormat = 'svg' | 'png' | 'jpg' | 'pdf'
@@ -17,7 +18,7 @@ export async function fitReactFlowForExport(
   if (!instance) return
   const viewport = instance.getViewport()
   await instance.fitView({
-    padding: 0.06,
+    padding: diagramFitPadding(0.06),
     minZoom: 0.05,
     maxZoom: 1.6,
     duration: 0,
