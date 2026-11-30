@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Maximize2, Minimize2 } from 'lucide-react'
-import type { Viewport } from '@xyflow/react'
+import type { FitViewOptions, Viewport } from '@xyflow/react'
+import { diagramFitPadding } from './diagramViewport'
 import { hasOpenPopovers } from './useDismissiblePopover'
 
 interface FlowView {
-  fitView: (options?: { padding?: number; duration?: number }) => Promise<boolean>
+  fitView: (options?: FitViewOptions) => Promise<boolean>
   getViewport: () => Viewport
   setViewport: (viewport: Viewport, options?: { duration?: number }) => Promise<boolean>
 }
@@ -35,7 +36,7 @@ export function useDiagramFullscreen(label: string, getFlow: () => FlowView | nu
     const first = requestAnimationFrame(() => {
       second = requestAnimationFrame(() => {
         const instance = flow.current()
-        if (expanded) void instance?.fitView({ padding: 0.18, duration: 0 })
+        if (expanded) void instance?.fitView({ padding: diagramFitPadding(0.18), duration: 0 })
         else {
           if (previousViewport.current) void instance?.setViewport(previousViewport.current, { duration: 0 })
           triggerRef.current?.focus({ preventScroll: true })

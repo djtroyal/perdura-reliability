@@ -1,6 +1,34 @@
-import type { Edge, Node } from '@xyflow/react'
+import { EdgeChangeset, type Edge, type EdgeChange, type Node } from '@xyflow/react'
 
 const TRANSFER_VIEW_ENDPOINT = /^transfer-view:([^:]+):.+$/
+
+/** Keep display-only transfer/annotation edges out of the canonical graph. */
+export function canonicalFaultTreeEdgeChanges(changes: EdgeChangeset<Edge>, modelEdges: Edge[]): EdgeChangeset<Edge> {
+  const byId = new Map(modelEdges.map(edge => [edge.id, edge]))
+  const safeChanges: EdgeChange<Edge>[] = []
+  for (const change of changes) {
+    // onConnect is the only authoring path for new semantic edges.
+    if (change.type === 'add' || change.id.startsWith('transfer-view:')
+        || change.id.startsWith('annotation-edge:')) continue
+    const modelEdge = byId.get(change.id)
+    if (!modelEdge) continue
+    const canonicalEndpoints = { id: modelEdge.id, source: modelEdge.source, target: modelEdge.target }
+    if (change.type === 'replace') {
+      safeChanges.push({
+        ...change,
+        item: { ...change.item, ...canonicalEndpoints },
+      })
+    } else if (change.type === 'update') {
+      safeChanges.push({
+        ...change,
+        item: { ...change.item, ...canonicalEndpoints },
+      })
+    } else {
+      safeChanges.push(change)
+    }
+  }
+  return new EdgeChangeset(safeChanges)
+}
 
 /**
  * Expanded transfer trees are presentation-only React Flow nodes. Older edge

@@ -1,3 +1,4 @@
+import { diagramFitPadding } from '../shared/diagramViewport'
 import DropdownDetails from '../shared/DropdownDetails'
 import RedundancyBuilder from './RedundancyBuilder'
 import type { RedundancyResult } from '../../api/systemTools'
@@ -5,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ReactFlow, Background, Controls, MiniMap, Handle, Position, MarkerType,
   BackgroundVariant, NodeResizer, useEdgesState, useNodesState, getNodesBounds, getViewportForBounds,
+  NodeChangeset, EdgeChangeset,
   type Connection, type Edge, type EdgeChange, type Node, type NodeChange,
   type FitViewOptions, type NodeProps, type ReactFlowInstance, type Viewport,
 } from '@xyflow/react'
@@ -793,7 +795,7 @@ export default function Markov() {
     const visibleNodes = [...nextNodes, ...nextAnnotations].filter(node => !node.hidden)
     const nextViewport = canvas && canvas.clientWidth && canvas.clientHeight && visibleNodes.length
       ? clampViewport(getViewportForBounds(
-        getNodesBounds(visibleNodes), canvas.clientWidth, canvas.clientHeight, 0.25, 2.5, 0.18,
+        getNodesBounds(visibleNodes), canvas.clientWidth, canvas.clientHeight, 0.25, 2.5, diagramFitPadding(0.18),
       ))
       : viewport
     setModelNodes(nextNodes); setAnnotations(nextAnnotations); setViewport(nextViewport)
@@ -901,13 +903,14 @@ export default function Markov() {
     setRightMode('properties')
   }
 
-  const onNodesChange = useCallback((changes: NodeChange<Node>[]) => {
+  const onNodesChange = useCallback((changes: NodeChangeset<Node>) => {
     const modelIds = new Set(modelNodes.map(node => node.id))
     const annotationIds = new Set(annotations.map(node => node.id))
     const changeId = (change: NodeChange<Node>) => change.type === 'add' || change.type === 'replace'
       ? change.item.id : change.id
-    const modelChanges = changes.filter(change => modelIds.has(changeId(change)))
-    const annotationChanges = changes.filter(change => annotationIds.has(changeId(change)))
+    const updates = changes.toArray()
+    const modelChanges = updates.filter(change => modelIds.has(changeId(change)))
+    const annotationChanges = updates.filter(change => annotationIds.has(changeId(change)))
     // ReactFlow reports selection before its selection callback. Keep the
     // controlled display selection in the same batch as the underlying nodes;
     // otherwise the display mirror immediately undoes selection during drag.
@@ -923,8 +926,10 @@ export default function Markov() {
     for (const change of annotationChanges) if (change.type === 'select') {
       setSelectedAnnotationId(current => change.selected ? change.id : current === change.id ? null : current)
     }
-    if (modelChanges.length) onModelNodesChange(sanitizeNodeChanges(modelChanges) as NodeChange<MarkovModelNode>[])
-    if (annotationChanges.length) onAnnotationsChange(sanitizeNodeChanges(annotationChanges))
+    if (modelChanges.length) onModelNodesChange(new NodeChangeset(
+      sanitizeNodeChanges(modelChanges) as NodeChange<MarkovModelNode>[],
+    ))
+    if (annotationChanges.length) onAnnotationsChange(new NodeChangeset(sanitizeNodeChanges(annotationChanges)))
     const removed = new Set(modelChanges.filter(change => change.type === 'remove').map(change => change.id))
     if (removed.size) {
       setTransitionEdges(current => current.filter(edge => !removed.has(edge.source) && !removed.has(edge.target)))
@@ -933,12 +938,12 @@ export default function Markov() {
     }
   }, [modelNodes, annotations, onModelNodesChange, onAnnotationsChange,
     setTransitionEdges, initialState, setInitialState, invalidate])
-  const onEdgesChange = useCallback((changes: EdgeChange<Edge>[]) => {
+  const onEdgesChange = useCallback((changes: EdgeChangeset<Edge>) => {
     const edgeIds = new Set(transitionEdges.map(edge => edge.id))
     const changeId = (change: EdgeChange<Edge>) => change.type === 'add' || change.type === 'replace'
       ? change.item.id : change.id
-    const modelChanges = changes.filter(change => edgeIds.has(changeId(change))) as EdgeChange<MarkovModelEdge>[]
-    if (modelChanges.length) onTransitionEdgesChange(modelChanges)
+    const modelChanges = changes.toArray().filter(change => edgeIds.has(changeId(change))) as EdgeChange<MarkovModelEdge>[]
+    if (modelChanges.length) onTransitionEdgesChange(new EdgeChangeset(modelChanges))
     for (const change of changes) {
       if (change.type === 'select' && edgeIds.has(change.id)) {
         setSelectedTransitionId(change.selected ? change.id : null)
@@ -1036,7 +1041,7 @@ export default function Markov() {
       setNextStateId(nextStates.length + 1); setNextTransitionId(nextTransitions.length + 1)
       transitionSequenceRef.current = nextTransitions.length + 1
       reservedTransitionIds.current = new Set(nextTransitions.map(item => String(item.id)))
-      window.setTimeout(() => fitViewAndRemember({ padding: 0.18, duration: 350 }), 30)
+      window.setTimeout(() => fitViewAndRemember({ padding: diagramFitPadding(0.18), duration: 350 }), 30)
     } catch (cause) { setError(describeError(cause).message) }
   }
   const applyRedundancy = (built: RedundancyResult) => {
@@ -1051,7 +1056,7 @@ export default function Markov() {
     transitionSequenceRef.current = nextTransitions.length + 1
     reservedTransitionIds.current = new Set(nextTransitions.map(item => String(item.id)))
     setBuilderOpen(false)
-    window.setTimeout(() => fitViewAndRemember({ padding: .18, duration: 350 }), 30)
+    window.setTimeout(() => fitViewAndRemember({ padding: diagramFitPadding(.18), duration: 350 }), 30)
   }
   const analyze = async () => {
     if (validation?.valid === false) { setShowValidation(true); setError(`Resolve ${validation.issues.filter(issue => issue.severity === 'error').length} model issue(s) before analysis.`); return }
@@ -1110,7 +1115,7 @@ export default function Markov() {
   const selectResultState = (id: string) => {
     setHighlightedStateIds(current => current.length === 1 && current[0] === id ? [] : [id]); setHighlightedTransitionId(null)
     const position = positions[id]
-    if (position) fitViewAndRemember({ nodes: [{ id }], padding: 0.8, duration: 300 })
+    if (position) fitViewAndRemember({ nodes: [{ id }], padding: diagramFitPadding(0.8), duration: 300 })
   }
   const selectResultTransition = (id: string) => {
     setHighlightedTransitionId(current => current === id ? null : id); setHighlightedStateIds([])
@@ -1294,7 +1299,8 @@ export default function Markov() {
                 onComplete={completePencilAnnotation}
                 onCancel={() => setPencilMode(null)} />
             )}
-            <ReactFlow key={`markov-flow-${folios.activeId}`} nodes={displayNodes} edges={displayEdges} nodeTypes={NODE_TYPES}
+            <ReactFlow elevateEdgesOnSelect={false}
+              key={`markov-flow-${folios.activeId}`} nodes={displayNodes} edges={displayEdges} nodeTypes={NODE_TYPES}
               defaultViewport={viewport} minZoom={0.25} maxZoom={2.5}
               onInit={instance => { flowRef.current = instance }} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
               onMoveEnd={(_, nextViewport) => setViewport(clampViewport(nextViewport))}
@@ -1319,7 +1325,7 @@ export default function Markov() {
             {showValidation && validation && <div className="absolute bottom-4 left-4 z-20 max-h-64 w-[min(32rem,calc(100%-2rem))] overflow-y-auto rounded-lg border border-slate-200 bg-white p-3 shadow-xl" data-export-ignore>
               <div className="mb-2 flex items-center justify-between"><p className="text-xs font-semibold text-slate-700">Model diagnostics</p><button className="text-xs text-slate-400" onClick={() => setShowValidation(false)}>Close</button></div>
               <div className="space-y-1">{validation.issues.length ? validation.issues.map((issue, index) => <button key={`${issue.code}-${index}`} className={`block w-full rounded border px-2 py-1.5 text-left text-[10px] ${issue.severity === 'error' ? 'border-rose-100 bg-rose-50 text-rose-700' : 'border-amber-100 bg-amber-50 text-amber-700'}`} onClick={() => {
-                if (issue.state_id && states.some(state => state.id === issue.state_id)) { setHighlightedStateIds([issue.state_id]); fitViewAndRemember({ nodes: [{ id: issue.state_id }], padding: 0.8, duration: 300 }) }
+                if (issue.state_id && states.some(state => state.id === issue.state_id)) { setHighlightedStateIds([issue.state_id]); fitViewAndRemember({ nodes: [{ id: issue.state_id }], padding: diagramFitPadding(0.8), duration: 300 }) }
                 if (issue.transition_id) setHighlightedTransitionId(issue.transition_id)
               }}><span className="font-semibold">{issue.code.replace(/_/g, ' ')}</span> — {issue.message}</button>) : <p className="text-[10px] text-emerald-700">No findings.</p>}</div>
             </div>}

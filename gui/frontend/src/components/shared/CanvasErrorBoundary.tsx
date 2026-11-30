@@ -133,13 +133,28 @@ export function sanitizeNodes(nodes: unknown): Node[] {
   })
 }
 
-export function sanitizeNodeChanges(changes: NodeChange[]): NodeChange[] {
+export function sanitizeNodeChanges<NodeType extends Node>(changes: NodeChange<NodeType>[]): NodeChange<NodeType>[] {
   return changes.map(c => {
     if (c.type === 'position') {
-      const pos = (c as { position?: { x: number; y: number } }).position
-      if (pos) {
-        return { ...c, position: { x: clampNum(pos.x), y: clampNum(pos.y) } }
+      return {
+        ...c,
+        ...(c.position ? { position: { x: clampNum(c.position.x), y: clampNum(c.position.y) } } : {}),
+        ...(c.positionAbsolute ? {
+          positionAbsolute: { x: clampNum(c.positionAbsolute.x), y: clampNum(c.positionAbsolute.y) },
+        } : {}),
       }
+    }
+    if (c.type === 'add' || c.type === 'replace') {
+      return { ...c, item: {
+        ...c.item,
+        position: { x: clampNum(c.item.position?.x), y: clampNum(c.item.position?.y) },
+      } }
+    }
+    if (c.type === 'update' && 'position' in c.item) {
+      return { ...c, item: {
+        ...c.item,
+        position: { x: clampNum(c.item.position?.x), y: clampNum(c.item.position?.y) },
+      } }
     }
     return c
   })

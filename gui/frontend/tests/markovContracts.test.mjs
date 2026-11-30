@@ -90,7 +90,7 @@ try {
     'Markov canvas and export actions must use the same 32-pixel control treatment as FTA')
   assert.match(source, /useNodesState<MarkovModelNode>\(normalized\.canvasNodes\)[\s\S]*?useEdgesState<MarkovModelEdge>\(normalized\.canvasEdges\)/,
     'Markov must keep React Flow nodes and edges as the canonical live canvas state')
-  assert.match(source, /onModelNodesChange\(sanitizeNodeChanges\(modelChanges\)/,
+  assert.match(source, /onModelNodesChange\(new NodeChangeset\(\s*sanitizeNodeChanges\(modelChanges\)/,
     'Markov must preserve React Flow measurement, selection, and position lifecycle changes')
   assert.match(source, /const MARKOV_SNAP_GRID:[\s\S]*?snapGrid=\{MARKOV_SNAP_GRID\}/,
     'React Flow configuration arrays must retain stable identity across Markov renders')

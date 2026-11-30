@@ -1,3 +1,4 @@
+import { diagramFitPadding } from '../shared/diagramViewport'
 import { useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ReactFlow, ReactFlowProvider, useNodesInitialized, useNodesState, useReactFlow, MarkerType, type Node, type Edge } from '@xyflow/react'
@@ -25,7 +26,7 @@ function Ready({ empty, onReady }: { empty: boolean; onReady?: () => void }) {
     if (!initialized && !empty) return
     let cancelled = false
     void (async () => {
-      if (!empty) await fitView({ padding: 0.08, minZoom: 0.001, maxZoom: 1.4, duration: 0 })
+      if (!empty) await fitView({ padding: diagramFitPadding(0.08), minZoom: 0.001, maxZoom: 1.4, duration: 0 })
       await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
       if (!cancelled) onReady?.()
     })()

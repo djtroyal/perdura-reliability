@@ -43,6 +43,7 @@
     "test:artifact-provenance": "node tests/artifactProvenance.test.mjs",
     "test:markov-contracts": "node tests/markovContracts.test.mjs",
     "test:markov-canvas-state": "node tests/markovCanvasState.test.mjs",
+    "test:diagram-viewport": "node tests/diagramViewport.test.mjs",
     "test:system-definition": "node tests/systemDefinitionContracts.test.mjs",
     "test:system-interfaces-diagram": "node --experimental-strip-types tests/systemInterfacesDiagram.test.mjs",
     "test:structure-editing": "node tests/structureEditing.test.mjs",
