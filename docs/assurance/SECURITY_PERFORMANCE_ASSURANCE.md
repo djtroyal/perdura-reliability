@@ -189,8 +189,12 @@ the built UI and a known numerical calculation. This evidence is distinct from
 the checkout-based API/browser suite.
 
 Live Debian security repositories can remove superseded package revisions.
-The PCRE2 and Perl security step installs supported Bookworm updates and verifies a
-minimum patched version instead of requiring a disappearing exact apt revision.
+The runtime security step installs supported Bookworm updates and verifies
+minimum patched versions instead of requiring disappearing exact apt revisions.
+This includes all four PAM packages at `1.5.2-6+deb12u3` or newer for
+[CVE-2025-6020](https://security-tracker.debian.org/tracker/CVE-2025-6020), and
+`libzstd1` at `1.5.4+dfsg2-5+deb12u1` or newer for
+[CVE-2026-124851](https://security-tracker.debian.org/tracker/CVE-2026-124851).
 CI records the resulting Debian package inventory and complete image SBOM.
 The digest-pinned base plus application lock does not make live apt updates
 bit-for-bit reproducible; retained package evidence identifies what was shipped.
