@@ -40,7 +40,7 @@ jobs:
           echo "version=${REF#v}" >> "$GITHUB_OUTPUT"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: '0.11.29'
           enable-cache: true
@@ -90,7 +90,7 @@ jobs:
           path: ci-evidence
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: '0.11.29'
           enable-cache: false
@@ -148,7 +148,7 @@ jobs:
           echo "Building Perdura ${VERSION}"
 
       # ── Node (build frontend) ──────────────────────────────────────
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
           cache: 'npm'
@@ -222,7 +222,7 @@ jobs:
           path: ci-evidence
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: '0.11.29'
           enable-cache: false
@@ -259,7 +259,7 @@ jobs:
           echo "cyclonedx=Perdura-${VERSION}-sbom-python-wheel.cdx.json" >> "$GITHUB_OUTPUT"
           echo "spdx=Perdura-${VERSION}-sbom-python-wheel.spdx.json" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
           cache: 'npm'
@@ -668,7 +668,7 @@ jobs:
           sbom-path: Perdura-${{ steps.tag.outputs.version }}-sbom-python-wheel.spdx.json
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           target_commitish: ${{ github.sha }}
